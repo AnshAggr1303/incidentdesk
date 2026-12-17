@@ -8,3 +8,10 @@ export const listIncidentsQuery = pagination.extend({
 });
 
 export const incidentIdParams = z.object({ id: objectId });
+
+export const actionBody = z.object({ actorId: objectId });
+
+export const noteBody = z.object({
+  actorId: objectId,
+  text: z.string().trim().min(1).max(2000),
+});

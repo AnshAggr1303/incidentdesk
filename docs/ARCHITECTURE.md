@@ -17,3 +17,7 @@ More detail (services, escalation worker, data model) is added as those pieces l
 ## Request flow: alert ingestion
 
 `POST /api/alerts` → `validate` (zod) → `alert.controller` → `alert.service.ingestAlert` → read rotation, `getOnCallMember` → conditional update on the open incident (found → 200 grouped) else `Incident.create` (timeline: created, assigned) → 201. If two alerts race, the partial unique index rejects the loser's create (E11000) and it retries the update once.
+
+## Request flow: lifecycle
+
+`POST /api/incidents/:id/acknowledge` → `validate` → `lifecycle.service.transition` → `findOneAndUpdate({ _id, status: from })` sets status, timestamp, `isOpen` and pushes the timeline entry in one update. No match means 404 (no such incident) or 409 (wrong current status).
