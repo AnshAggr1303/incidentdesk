@@ -3,7 +3,9 @@
 ```mermaid
 flowchart LR
   Client[React client] -->|/api| API[Express API]
-  API --> DB[(MongoDB)]
+  API --> Services[Services]
+  Services --> DB[(MongoDB)]
+  Worker[Escalation worker] --> Services
 ```
 
 More detail (services, escalation worker, data model) is added as those pieces land.
@@ -21,3 +23,7 @@ More detail (services, escalation worker, data model) is added as those pieces l
 ## Request flow: lifecycle
 
 `POST /api/incidents/:id/acknowledge` → `validate` → `lifecycle.service.transition` → `findOneAndUpdate({ _id, status: from })` sets status, timestamp, `isOpen` and pushes the timeline entry in one update. No match means 404 (no such incident) or 409 (wrong current status).
+
+## Escalation
+
+`escalationWorker` runs `escalateOverdue(now)` every `ESCALATION_CHECK_SECONDS`. It finds `triggered` incidents whose `assignedAt` is older than the rotation's `escalationMinutes` and moves each to the next member with a conditional update (matching the old `assignedAt`), logging an `escalated` timeline entry.
