@@ -2,15 +2,21 @@ import request from 'supertest';
 import { buildApp } from '../src/app.js';
 import { Incident } from '../src/models/Incident.js';
 import { TRANSITIONS } from '../src/services/lifecycle.service.js';
+import { loginNewUser } from './helpers.js';
 
 const app = buildApp({ clientOrigin: 'http://localhost:5173' });
 const alert = { service: 'api', title: 'Down', severity: 'critical' };
 const unknownId = '507f1f77bcf86cd799439011';
+let api;
+let actor;
 
-async function setUp() {
-  const user = await request(app).post('/api/users').send({ name: 'Asha', email: 'a@x.com' });
-  const created = await request(app).post('/api/alerts').send(alert);
-  return { actorId: user.body._id, id: created.body.incident._id };
+beforeEach(async () => {
+  ({ api, user: actor } = await loginNewUser(app, { name: 'Asha', email: 'a@x.com' }));
+});
+
+async function triggerIncident() {
+  const created = await api.post('/api/alerts').send(alert);
+  return created.body.incident._id;
 }
 
 describe('transition rules', () => {
@@ -22,40 +28,48 @@ describe('transition rules', () => {
 });
 
 describe('lifecycle endpoints', () => {
-  it('goes triggered → acknowledged → resolved with timeline entries', async () => {
-    const { id, actorId } = await setUp();
-    const ack = await request(app).post(`/api/incidents/${id}/acknowledge`).send({ actorId });
+  it('goes triggered → acknowledged → resolved, recording the logged-in user', async () => {
+    const id = await triggerIncident();
+    const ack = await api.post(`/api/incidents/${id}/acknowledge`);
     expect(ack.status).toBe(200);
     expect(ack.body).toMatchObject({ status: 'acknowledged', isOpen: true });
     expect(ack.body.acknowledgedAt).toBeTruthy();
 
-    const res = await request(app).post(`/api/incidents/${id}/resolve`).send({ actorId });
+    const res = await api.post(`/api/incidents/${id}/resolve`);
     expect(res.status).toBe(200);
     expect(res.body).toMatchObject({ status: 'resolved', isOpen: false });
     expect(res.body.resolvedAt).toBeTruthy();
     expect(res.body.timeline.map((e) => e.type)).toEqual(['created', 'acknowledged', 'resolved']);
-    expect(res.body.timeline[2].actor).toBe(actorId);
+    expect(res.body.timeline[1].actor).toBe(String(actor._id));
+    expect(res.body.timeline[2].actor).toBe(String(actor._id));
+  });
+
+  it('ignores an actorId sent in the body: the actor comes from the token', async () => {
+    const id = await triggerIncident();
+    const res = await api.post(`/api/incidents/${id}/acknowledge`).send({ actorId: unknownId });
+    expect(res.status).toBe(200);
+    expect(res.body.timeline[1].actor).toBe(String(actor._id));
   });
 
   it('rejects resolving a triggered incident with 409', async () => {
-    const { id, actorId } = await setUp();
-    const res = await request(app).post(`/api/incidents/${id}/resolve`).send({ actorId });
+    const id = await triggerIncident();
+    const res = await api.post(`/api/incidents/${id}/resolve`);
     expect(res.status).toBe(409);
     expect(res.body.error.code).toBe('INVALID_TRANSITION');
     expect(res.body.error.message).toBe('Cannot resolve an incident that is triggered');
   });
 
   it('rejects a double acknowledge with 409', async () => {
-    const { id, actorId } = await setUp();
-    await request(app).post(`/api/incidents/${id}/acknowledge`).send({ actorId });
-    const res = await request(app).post(`/api/incidents/${id}/acknowledge`).send({ actorId });
+    const id = await triggerIncident();
+    await api.post(`/api/incidents/${id}/acknowledge`);
+    const res = await api.post(`/api/incidents/${id}/acknowledge`);
     expect(res.status).toBe(409);
   });
 
   it('applies a transition once when requests race', async () => {
-    const { id, actorId } = await setUp();
+    const id = await triggerIncident();
     const results = await Promise.all(
-      [1, 2, 3].map(() => request(app).post(`/api/incidents/${id}/acknowledge`).send({ actorId })),
+      [1, 2, 3].map(() => api.post(`/api/incidents/${id}/acknowledge`)),
     );
     expect(results.filter((r) => r.status === 200)).toHaveLength(1);
     const incident = await Incident.findById(id);
@@ -63,69 +77,51 @@ describe('lifecycle endpoints', () => {
   });
 
   it('returns 404 for an unknown incident', async () => {
-    const { actorId } = await setUp();
-    const res = await request(app)
-      .post(`/api/incidents/${unknownId}/acknowledge`)
-      .send({ actorId });
+    const res = await api.post(`/api/incidents/${unknownId}/acknowledge`);
     expect(res.status).toBe(404);
   });
 
-  it('returns 400 for an unknown actor', async () => {
-    const { id } = await setUp();
-    const res = await request(app)
-      .post(`/api/incidents/${id}/acknowledge`)
-      .send({ actorId: unknownId });
-    expect(res.status).toBe(400);
-  });
-
-  it('returns 400 for a missing actorId', async () => {
-    const { id } = await setUp();
-    const res = await request(app).post(`/api/incidents/${id}/acknowledge`).send({});
-    expect(res.status).toBe(400);
+  it('requires a token', async () => {
+    const id = await triggerIncident();
+    const res = await request(app).post(`/api/incidents/${id}/acknowledge`);
+    expect(res.status).toBe(401);
   });
 
   it('lets a later identical alert create a new incident after resolve', async () => {
-    const { id, actorId } = await setUp();
-    await request(app).post(`/api/incidents/${id}/acknowledge`).send({ actorId });
-    await request(app).post(`/api/incidents/${id}/resolve`).send({ actorId });
-    const res = await request(app).post('/api/alerts').send(alert);
+    const id = await triggerIncident();
+    await api.post(`/api/incidents/${id}/acknowledge`);
+    await api.post(`/api/incidents/${id}/resolve`);
+    const res = await api.post('/api/alerts').send(alert);
     expect(res.status).toBe(201);
     expect(res.body.incident._id).not.toBe(id);
   });
 });
 
 describe('POST /api/incidents/:id/notes', () => {
-  it('adds a note_added timeline entry (201)', async () => {
-    const { id, actorId } = await setUp();
-    const res = await request(app)
-      .post(`/api/incidents/${id}/notes`)
-      .send({ actorId, text: 'Looking' });
+  it('adds a note_added timeline entry by the logged-in user (201)', async () => {
+    const id = await triggerIncident();
+    const res = await api.post(`/api/incidents/${id}/notes`).send({ text: 'Looking' });
     expect(res.status).toBe(201);
     const last = res.body.timeline.at(-1);
-    expect(last).toMatchObject({ type: 'note_added', text: 'Looking', actor: actorId });
+    expect(last).toMatchObject({ type: 'note_added', text: 'Looking', actor: String(actor._id) });
   });
 
   it('works on a resolved incident', async () => {
-    const { id, actorId } = await setUp();
-    await request(app).post(`/api/incidents/${id}/acknowledge`).send({ actorId });
-    await request(app).post(`/api/incidents/${id}/resolve`).send({ actorId });
-    const res = await request(app)
-      .post(`/api/incidents/${id}/notes`)
-      .send({ actorId, text: 'RCA' });
+    const id = await triggerIncident();
+    await api.post(`/api/incidents/${id}/acknowledge`);
+    await api.post(`/api/incidents/${id}/resolve`);
+    const res = await api.post(`/api/incidents/${id}/notes`).send({ text: 'RCA' });
     expect(res.status).toBe(201);
   });
 
   it('rejects an empty note with 400', async () => {
-    const { id, actorId } = await setUp();
-    const res = await request(app).post(`/api/incidents/${id}/notes`).send({ actorId, text: '  ' });
+    const id = await triggerIncident();
+    const res = await api.post(`/api/incidents/${id}/notes`).send({ text: '  ' });
     expect(res.status).toBe(400);
   });
 
   it('returns 404 for an unknown incident', async () => {
-    const { actorId } = await setUp();
-    const res = await request(app)
-      .post(`/api/incidents/${unknownId}/notes`)
-      .send({ actorId, text: 'x' });
+    const res = await api.post(`/api/incidents/${unknownId}/notes`).send({ text: 'x' });
     expect(res.status).toBe(404);
   });
 });

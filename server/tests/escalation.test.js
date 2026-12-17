@@ -1,19 +1,24 @@
-import request from 'supertest';
 import { buildApp } from '../src/app.js';
+import { loginNewUser } from './helpers.js';
 import { Incident } from '../src/models/Incident.js';
 import { ingestAlert } from '../src/services/alert.service.js';
 import { escalateOverdue } from '../src/services/escalation.service.js';
 
 const app = buildApp({ clientOrigin: 'http://localhost:5173' });
+let api;
+
+beforeEach(async () => {
+  ({ api } = await loginNewUser(app));
+});
 const startsAt = new Date('2026-01-01T00:00:00Z');
 const minutesAfter = (m) => new Date(startsAt.getTime() + m * 60000);
 
 async function makeUsers(names) {
   const users = [];
   for (const name of names) {
-    const res = await request(app)
+    const res = await api
       .post('/api/users')
-      .send({ name, email: `${name}@x.com` });
+      .send({ name, email: `${name}@x.com`, password: 'password123' });
     users.push(res.body);
   }
   return users;
@@ -21,14 +26,12 @@ async function makeUsers(names) {
 
 // 24h shifts, 15 min escalation: first member is on call for the first day.
 async function setRotation(users) {
-  await request(app)
-    .put('/api/rotation')
-    .send({
-      members: users.map((u) => u._id),
-      shiftHours: 24,
-      startsAt,
-      escalationMinutes: 15,
-    });
+  await api.put('/api/rotation').send({
+    members: users.map((u) => u._id),
+    shiftHours: 24,
+    startsAt,
+    escalationMinutes: 15,
+  });
 }
 
 async function triggerAlert(now) {

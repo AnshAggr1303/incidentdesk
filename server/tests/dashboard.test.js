@@ -1,9 +1,14 @@
-import request from 'supertest';
 import { buildApp } from '../src/app.js';
+import { loginNewUser } from './helpers.js';
 import { Incident } from '../src/models/Incident.js';
 import { getDashboard } from '../src/services/dashboard.service.js';
 
 const app = buildApp({ clientOrigin: 'http://localhost:5173' });
+let api;
+
+beforeEach(async () => {
+  ({ api } = await loginNewUser(app));
+});
 const now = new Date('2026-03-10T12:00:00Z');
 const at = (iso) => new Date(iso);
 
@@ -95,13 +100,13 @@ describe('getDashboard', () => {
 
 describe('GET /api/dashboard', () => {
   it('returns 200 with the default window', async () => {
-    const res = await request(app).get('/api/dashboard');
+    const res = await api.get('/api/dashboard');
     expect(res.status).toBe(200);
     expect(res.body.openBySeverity).toEqual({ critical: 0, high: 0, medium: 0, low: 0 });
   });
 
   it('rejects days outside 1–90 with 400', async () => {
-    expect((await request(app).get('/api/dashboard?days=0')).status).toBe(400);
-    expect((await request(app).get('/api/dashboard?days=91')).status).toBe(400);
+    expect((await api.get('/api/dashboard?days=0')).status).toBe(400);
+    expect((await api.get('/api/dashboard?days=91')).status).toBe(400);
   });
 });

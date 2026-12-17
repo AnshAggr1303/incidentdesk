@@ -7,6 +7,7 @@ import { validate } from '../src/middleware/validate.js';
 import { errorHandler } from '../src/middleware/errorHandler.js';
 import { AppError } from '../src/utils/AppError.js';
 import { objectId } from '../src/validation/common.js';
+import { loginNewUser } from './helpers.js';
 
 // A tiny app with test-only routes, wired with the real middleware.
 function buildTestApp() {
@@ -35,7 +36,9 @@ const app = buildTestApp();
 
 describe('error handling', () => {
   it('returns 404 NOT_FOUND shape for unknown routes', async () => {
-    const res = await request(buildApp({ clientOrigin: 'http://x' })).get('/api/nope');
+    const realApp = buildApp({ clientOrigin: 'http://x' });
+    const { api } = await loginNewUser(realApp);
+    const res = await api.get('/api/nope');
     expect(res.status).toBe(404);
     expect(res.body.error.code).toBe('NOT_FOUND');
     expect(res.body.error).toHaveProperty('details', null);
