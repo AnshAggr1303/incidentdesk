@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { api } from '../api/client.js';
 
-export default function NoteForm({ incidentId, actorId, onSaved }) {
+export default function NoteForm({ incidentId, onSaved }) {
   const [text, setText] = useState('');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(null);
@@ -15,7 +15,7 @@ export default function NoteForm({ incidentId, actorId, onSaved }) {
     setSaving(true);
     setError(null);
     try {
-      await api.post(`/api/incidents/${incidentId}/notes`, { actorId, text });
+      await api.post(`/api/incidents/${incidentId}/notes`, { text });
       setText('');
       onSaved();
     } catch (err) {
@@ -37,7 +37,7 @@ export default function NoteForm({ incidentId, actorId, onSaved }) {
       />
       <div className="form-actions">
         {error && <span className="inline-error">{error}</span>}
-        <button className="btn btn-dark" type="submit" disabled={saving || !actorId}>
+        <button className="btn btn-dark" type="submit" disabled={saving}>
           {saving ? 'Saving…' : 'Add note'}
         </button>
       </div>

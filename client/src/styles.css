@@ -881,3 +881,52 @@ textarea {
       'add';
   }
 }
+
+/* Auth */
+.user-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: 0 var(--space-1);
+}
+.btn-link {
+  background: none;
+  border: 0;
+  padding: 0;
+  color: var(--sidebar-text);
+  font: 500 13px var(--font);
+  cursor: pointer;
+}
+.btn-link:hover {
+  color: #fff;
+  text-decoration: underline;
+}
+.login-page {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-4);
+}
+.login-card {
+  width: 100%;
+  max-width: 380px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-6);
+}
+.login-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 700;
+  font-size: 16px;
+}
+.login-card .page-sub {
+  margin: calc(-1 * var(--space-2)) 0 var(--space-1);
+}
+.login-card input {
+  width: 100%;
+}

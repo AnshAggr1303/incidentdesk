@@ -12,21 +12,6 @@ import DetailsCard from '../components/DetailsCard.jsx';
 // Which button is valid in which status; mirrors the server's transition map.
 const ACTION_FOR_STATUS = { triggered: 'acknowledge', acknowledged: 'resolve' };
 
-function ActingAs({ users, value, onChange }) {
-  return (
-    <label className="inline-field">
-      Acting as
-      <select value={value} onChange={(e) => onChange(e.target.value)}>
-        {users.map((u) => (
-          <option key={u._id} value={u._id}>
-            {u.name}
-          </option>
-        ))}
-      </select>
-    </label>
-  );
-}
-
 function BackLink() {
   return (
     <Link to="/" className="back-link">
@@ -39,19 +24,14 @@ export default function IncidentDetail() {
   const { id } = useParams();
   const { refreshSidebar } = useOutletContext();
   const incident = useApi(`/api/incidents/${id}`);
-  const users = useApi('/api/users?limit=100');
-  const [pickedActor, setPickedActor] = useState('');
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState(null);
-
-  const userList = users.data?.data ?? [];
-  const actorId = pickedActor || userList[0]?._id || '';
 
   async function runAction(action) {
     setBusy(true);
     setActionError(null);
     try {
-      await api.post(`/api/incidents/${id}/${action}`, { actorId });
+      await api.post(`/api/incidents/${id}/${action}`);
       incident.reload();
       refreshSidebar();
     } catch (err) {
@@ -99,12 +79,11 @@ export default function IncidentDetail() {
               </div>
               <div className="header-actions">
                 {actionError && <span className="inline-error">{actionError}</span>}
-                <ActingAs users={userList} value={actorId} onChange={setPickedActor} />
                 {action && (
                   <button
                     className={`btn ${action === 'resolve' ? 'btn-success' : 'btn-dark'}`}
                     onClick={() => runAction(action)}
-                    disabled={busy || !actorId}
+                    disabled={busy}
                   >
                     <Icon name="check" width={2.4} />
                     {busy ? 'Working…' : action === 'acknowledge' ? 'Acknowledge' : 'Resolve'}
@@ -117,7 +96,7 @@ export default function IncidentDetail() {
               <section className="card detail-main" aria-label="Timeline">
                 <h2>Timeline</h2>
                 <Timeline entries={data.timeline} />
-                <NoteForm incidentId={id} actorId={actorId} onSaved={incident.reload} />
+                <NoteForm incidentId={id} onSaved={incident.reload} />
               </section>
               <DetailsCard incident={data} />
             </div>
