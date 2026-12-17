@@ -11,16 +11,16 @@ export async function getIncident(req, res) {
 
 export async function acknowledgeIncident(req, res) {
   const { id } = req.validated.params;
-  res.json(await lifecycleService.acknowledgeIncident(id, req.validated.body.actorId));
+  res.json(await lifecycleService.acknowledgeIncident(id, req.user._id));
 }
 
 export async function resolveIncident(req, res) {
   const { id } = req.validated.params;
-  res.json(await lifecycleService.resolveIncident(id, req.validated.body.actorId));
+  res.json(await lifecycleService.resolveIncident(id, req.user._id));
 }
 
 export async function addNote(req, res) {
   const { id } = req.validated.params;
-  const { actorId, text } = req.validated.body;
-  res.status(201).json(await lifecycleService.addNote(id, actorId, text));
+  const { text } = req.validated.body;
+  res.status(201).json(await lifecycleService.addNote(id, req.user._id, text));
 }

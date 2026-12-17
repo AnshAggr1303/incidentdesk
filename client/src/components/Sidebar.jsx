@@ -1,6 +1,7 @@
 import { Link, useLocation } from 'react-router-dom';
 import Avatar from './Avatar.jsx';
 import Icon from './Icon.jsx';
+import { useAuth } from '../auth/AuthContext.jsx';
 import { formatClock, shiftEnds } from '../lib/rotation.js';
 
 function NavItem({ to, icon, active, children }) {
@@ -33,6 +34,21 @@ function OnCallCard({ rotation }) {
   );
 }
 
+function UserCard() {
+  const { user, logout } = useAuth();
+  return (
+    <div className="user-card">
+      <span className="person">
+        <Avatar name={user.name} size={28} />
+        <span className="person-name">{user.name}</span>
+      </span>
+      <button className="btn-link" onClick={logout}>
+        Log out
+      </button>
+    </div>
+  );
+}
+
 export default function Sidebar({ openCount, rotation }) {
   const { pathname } = useLocation();
   const onIncidents = pathname === '/' || pathname.startsWith('/incidents');
@@ -57,6 +73,7 @@ export default function Sidebar({ openCount, rotation }) {
         </NavItem>
       </nav>
       <OnCallCard rotation={rotation} />
+      <UserCard />
     </aside>
   );
 }

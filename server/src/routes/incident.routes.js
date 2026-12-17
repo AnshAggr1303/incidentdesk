@@ -1,11 +1,6 @@
 import { Router } from 'express';
 import { validate } from '../middleware/validate.js';
-import {
-  actionBody,
-  incidentIdParams,
-  listIncidentsQuery,
-  noteBody,
-} from '../validation/incident.js';
+import { incidentIdParams, listIncidentsQuery, noteBody } from '../validation/incident.js';
 import * as controller from '../controllers/incident.controller.js';
 
 export const incidentRoutes = Router();
@@ -15,12 +10,12 @@ incidentRoutes.get('/:id', validate({ params: incidentIdParams }), controller.ge
 
 incidentRoutes.post(
   '/:id/acknowledge',
-  validate({ params: incidentIdParams, body: actionBody }),
+  validate({ params: incidentIdParams }),
   controller.acknowledgeIncident,
 );
 incidentRoutes.post(
   '/:id/resolve',
-  validate({ params: incidentIdParams, body: actionBody }),
+  validate({ params: incidentIdParams }),
   controller.resolveIncident,
 );
 incidentRoutes.post(

@@ -1,9 +1,10 @@
 import { User } from '../models/User.js';
+import { hashPassword } from './password.service.js';
 
-export async function createUser({ name, email }) {
+export async function createUser({ name, email, password }) {
   // A duplicate email throws E11000, which errorHandler turns into 409.
-  const user = await User.create({ name, email });
-  return user.toObject();
+  const user = await User.create({ name, email, passwordHash: await hashPassword(password) });
+  return user.toObject(); // the schema's transform drops passwordHash
 }
 
 export async function listUsers({ page, limit }) {
