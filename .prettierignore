@@ -7,3 +7,4 @@ CLAUDE.md
 .claude
 scripts
 docker-compose.yml
+docs/design
