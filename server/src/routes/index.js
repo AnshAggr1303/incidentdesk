@@ -1,0 +1,11 @@
+import { Router } from 'express';
+import { userRoutes } from './user.routes.js';
+import { rotationRoutes } from './rotation.routes.js';
+
+export const apiRoutes = Router();
+
+apiRoutes.get('/health', (req, res) => {
+  res.json({ status: 'ok' });
+});
+apiRoutes.use('/users', userRoutes);
+apiRoutes.use('/rotation', rotationRoutes);
