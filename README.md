@@ -87,7 +87,21 @@ All routes are under `/api`. Errors look like `{ "error": { "code", "message", "
 
 ## Screenshots
 
-_Placeholders: incident list, incident detail, on-call, dashboard._
+Incident list, with a grouped alert (count 3), an acknowledged and a resolved incident:
+
+![Incident list](docs/screenshots/01-incident-list.png)
+
+Incident detail: acknowledged, with two notes in the timeline:
+
+![Incident detail](docs/screenshots/02-incident-detail.png)
+
+On-call page and rotation editor:
+
+![On-call](docs/screenshots/03-on-call.png)
+
+Dashboard:
+
+![Dashboard](docs/screenshots/04-dashboard.png)
 
 ## Known limitations
 

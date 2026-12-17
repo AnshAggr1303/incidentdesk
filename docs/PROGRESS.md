@@ -21,6 +21,7 @@ BLOCKED items and deferred ideas go at the bottom.
 - 2026-12-17: #13 Docs: README (setup, API table, known limitations, deployment plan, empty sections left for the author), final ARCHITECTURE (data model, ingestion sequence, escalation design), STUDY_GUIDE. Optional #14 (Docker) is not shipped by `all`; the README deployment section says so.
 - 2026-12-17: Smoke test of the real app (Mongo via Docker, real server, Vite): see `docs/SMOKE_TEST.md`. All checks passed.
 - 2026-12-17: Chore: root `dev` script now uses `concurrently` (a bare `&` could leave the server running after Ctrl+C); removed the unused `ESCALATION_MINUTES` from config, `.env.example` and README (the rotation's `escalationMinutes` is the setting). This supersedes the #1 and #8 notes about them.
+- 2026-12-17: README screenshots (`docs/screenshots/01–04`) captured with headless Chrome from the running app (demo data made via curl; no new dependencies). This was also the first time the pages were rendered in a browser; all four loaded real data.
 
 ## Bugs found and fixed
 
