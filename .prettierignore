@@ -1,0 +1,9 @@
+node_modules
+dist
+coverage
+package-lock.json
+docs/issues
+CLAUDE.md
+.claude
+scripts
+docker-compose.yml
