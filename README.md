@@ -131,8 +131,8 @@ Nothing is deployed from this repo; this is the plan.
 
 ## AI-assisted development
 
-_To be written by the author._
+Planned with Claude in chat; built one GitHub issue at a time by Claude Code, with every PR gated on green CI before merge. Details of who did what, and issues found after the build, are in [docs/AI_DEVELOPMENT.md](docs/AI_DEVELOPMENT.md).
 
 ## Code0 activity log
 
-_To be written by the author._
+I could not use Code0's agents on this codebase before the deadline because sign-in did not complete. The install and sign-in steps, and what I planned to use it for, are logged in [docs/AI_DEVELOPMENT.md](docs/AI_DEVELOPMENT.md#code0-codezero-activity-log).
