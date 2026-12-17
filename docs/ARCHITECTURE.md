@@ -12,3 +12,8 @@ More detail (services, escalation worker, data model) is added as those pieces l
 
 - **User**: referenced (not embedded) by the rotation, so one person can be renamed in one place.
 - **Rotation**: a single document with ordered `members`. "On call now" is computed from `startsAt` and `shiftHours` by `getOnCallMember`, never stored, so it can't go stale.
+- **Incident**: the timeline is embedded because it is always read with its incident and never queried alone. Repeat alerts don't add timeline entries, so the document can't grow without limit. A partial unique index on `dedupKey` (only where `isOpen: true`) stops two simultaneous alerts creating duplicate open incidents.
+
+## Request flow: alert ingestion
+
+`POST /api/alerts` → `validate` (zod) → `alert.controller` → `alert.service.ingestAlert` → read rotation, `getOnCallMember` → `Incident.create` (timeline: created, assigned) → 201.
