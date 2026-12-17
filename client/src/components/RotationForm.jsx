@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { api } from '../api/client.js';
+import Avatar from './Avatar.jsx';
 
 // datetime-local wants local time without a zone, e.g. 2026-01-01T09:00.
 function toLocalInput(date) {
@@ -7,6 +8,7 @@ function toLocalInput(date) {
   return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
 }
 
+// Renders two cards (rotation order, settings) inside one form so a single Save covers both.
 export default function RotationForm({ rotation, users, onSaved }) {
   const [memberIds, setMemberIds] = useState(rotation?.members.map((m) => m._id) ?? []);
   const [shiftHours, setShiftHours] = useState(rotation?.shiftHours ?? 8);
@@ -15,7 +17,8 @@ export default function RotationForm({ rotation, users, onSaved }) {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(null);
 
-  const nameOf = (id) => users.find((u) => u._id === id)?.name ?? id;
+  const onCallId = rotation?.onCallNow?._id;
+  const userOf = (id) => users.find((u) => u._id === id);
   const available = users.filter((u) => !memberIds.includes(u._id));
 
   function move(index, step) {
@@ -45,71 +48,114 @@ export default function RotationForm({ rotation, users, onSaved }) {
 
   return (
     <form onSubmit={submit} className="rotation-form">
-      <ol>
-        {memberIds.map((id, index) => (
-          <li key={id}>
-            {nameOf(id)}{' '}
-            <button type="button" disabled={index === 0} onClick={() => move(index, -1)}>
-              ↑
-            </button>
-            <button
-              type="button"
-              disabled={index === memberIds.length - 1}
-              onClick={() => move(index, 1)}
+      <section className="card area-rotation" aria-label="Rotation">
+        <div className="card-head">
+          <h2>Rotation order</h2>
+          {error && <span className="inline-error">{error}</span>}
+          <button
+            type="submit"
+            className="btn btn-dark"
+            disabled={saving || memberIds.length === 0}
+          >
+            {saving ? 'Saving…' : 'Save rotation'}
+          </button>
+        </div>
+        <ol className="rotation-list">
+          {memberIds.map((id, index) => {
+            const user = userOf(id);
+            const name = user?.name ?? id;
+            return (
+              <li key={id} className={id === onCallId ? 'on-call' : ''}>
+                <span className="order mono">{index + 1}</span>
+                <Avatar name={name} size={32} />
+                <div className="grow">
+                  <div className="person-name">
+                    {name} {id === onCallId && <span className="tag">On call</span>}
+                  </div>
+                  <div className="subtle">{user?.email}</div>
+                </div>
+                <div className="row-actions">
+                  <button
+                    type="button"
+                    className="btn btn-sm"
+                    disabled={index === 0}
+                    aria-label={`Move ${name} up`}
+                    onClick={() => move(index, -1)}
+                  >
+                    ↑
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-sm"
+                    disabled={index === memberIds.length - 1}
+                    aria-label={`Move ${name} down`}
+                    onClick={() => move(index, 1)}
+                  >
+                    ↓
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-danger"
+                    aria-label={`Remove ${name}`}
+                    onClick={() => setMemberIds(memberIds.filter((m) => m !== id))}
+                  >
+                    Remove
+                  </button>
+                </div>
+              </li>
+            );
+          })}
+        </ol>
+        <div className="card-footer">
+          <label className="inline-field">
+            Add member
+            <select
+              value=""
+              onChange={(e) => e.target.value && setMemberIds([...memberIds, e.target.value])}
             >
-              ↓
-            </button>
-            <button type="button" onClick={() => setMemberIds(memberIds.filter((m) => m !== id))}>
-              Remove
-            </button>
-          </li>
-        ))}
-      </ol>
-      <label>
-        Add member{' '}
-        <select
-          value=""
-          onChange={(e) => e.target.value && setMemberIds([...memberIds, e.target.value])}
-        >
-          <option value="">Choose…</option>
-          {available.map((u) => (
-            <option key={u._id} value={u._id}>
-              {u.name}
-            </option>
-          ))}
-        </select>
-      </label>
-      <label>
-        Shift hours{' '}
-        <input
-          type="number"
-          min="1"
-          value={shiftHours}
-          onChange={(e) => setShiftHours(e.target.value)}
-        />
-      </label>
-      <label>
-        Starts at{' '}
-        <input
-          type="datetime-local"
-          value={startsAt}
-          onChange={(e) => setStartsAt(e.target.value)}
-          required
-        />
-      </label>
-      <label>
-        Escalate after (min){' '}
-        <input
-          type="number"
-          min="1"
-          value={escalationMinutes}
-          onChange={(e) => setEscalationMinutes(e.target.value)}
-        />
-      </label>
-      <button type="submit" disabled={saving || memberIds.length === 0}>
-        {saving ? 'Saving…' : 'Save rotation'}
-      </button>
-      {error && <span className="inline-error">{error}</span>}
+              <option value="">Choose…</option>
+              {available.map((u) => (
+                <option key={u._id} value={u._id}>
+                  {u.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+      </section>
+
+      <section className="card area-settings" aria-label="Rotation settings">
+        <h2>Settings</h2>
+        <div className="settings-grid">
+          <label className="field">
+            Shift hours
+            <input
+              type="number"
+              min="1"
+              value={shiftHours}
+              onChange={(e) => setShiftHours(e.target.value)}
+            />
+          </label>
+          <label className="field">
+            Escalate after (min)
+            <input
+              type="number"
+              min="1"
+              value={escalationMinutes}
+              onChange={(e) => setEscalationMinutes(e.target.value)}
+            />
+          </label>
+          <label className="field wide">
+            Rotation starts
+            <input
+              type="datetime-local"
+              value={startsAt}
+              onChange={(e) => setStartsAt(e.target.value)}
+              required
+            />
+          </label>
+        </div>
+      </section>
     </form>
   );
 }

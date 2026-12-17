@@ -27,16 +27,20 @@ export default function NoteForm({ incidentId, actorId, onSaved }) {
 
   return (
     <form onSubmit={submit} className="note-form">
+      <label htmlFor="note">Add a note</label>
       <textarea
+        id="note"
         value={text}
         onChange={(e) => setText(e.target.value)}
-        placeholder="Add a note"
-        rows={2}
+        placeholder="What did you find or change?"
+        rows={3}
       />
-      <button type="submit" disabled={saving || !actorId}>
-        {saving ? 'Saving…' : 'Add note'}
-      </button>
-      {error && <span className="inline-error">{error}</span>}
+      <div className="form-actions">
+        {error && <span className="inline-error">{error}</span>}
+        <button className="btn btn-dark" type="submit" disabled={saving || !actorId}>
+          {saving ? 'Saving…' : 'Add note'}
+        </button>
+      </div>
     </form>
   );
 }

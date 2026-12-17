@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { api } from '../api/client.js';
+import Icon from './Icon.jsx';
 
 const FIXTURES = [
   { service: 'payments', title: 'High latency', severity: 'high' },
@@ -28,11 +29,12 @@ export default function SimulateAlertButton({ onSent }) {
   }
 
   return (
-    <span>
-      <button onClick={simulate} disabled={sending}>
+    <div className="simulate">
+      {error && <span className="inline-error">{error}</span>}
+      <button className="btn btn-dark" onClick={simulate} disabled={sending}>
+        <Icon name="bolt" />
         {sending ? 'Sending…' : 'Simulate alert'}
       </button>
-      {error && <span className="inline-error"> {error}</span>}
-    </span>
+    </div>
   );
 }

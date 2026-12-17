@@ -1,19 +1,21 @@
 import { useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useOutletContext, useParams } from 'react-router-dom';
 import { api } from '../api/client.js';
 import { useApi } from '../hooks/useApi.js';
 import StateView from '../components/StateView.jsx';
-import Badge from '../components/Badge.jsx';
+import Pill from '../components/Pill.jsx';
+import Icon from '../components/Icon.jsx';
 import Timeline from '../components/Timeline.jsx';
 import NoteForm from '../components/NoteForm.jsx';
+import DetailsCard from '../components/DetailsCard.jsx';
 
 // Which button is valid in which status; mirrors the server's transition map.
 const ACTION_FOR_STATUS = { triggered: 'acknowledge', acknowledged: 'resolve' };
 
 function ActingAs({ users, value, onChange }) {
   return (
-    <label>
-      Acting as{' '}
+    <label className="inline-field">
+      Acting as
       <select value={value} onChange={(e) => onChange(e.target.value)}>
         {users.map((u) => (
           <option key={u._id} value={u._id}>
@@ -25,8 +27,17 @@ function ActingAs({ users, value, onChange }) {
   );
 }
 
+function BackLink() {
+  return (
+    <Link to="/" className="back-link">
+      <Icon name="back" size={14} width={2.2} /> Incidents
+    </Link>
+  );
+}
+
 export default function IncidentDetail() {
   const { id } = useParams();
+  const { refreshSidebar } = useOutletContext();
   const incident = useApi(`/api/incidents/${id}`);
   const users = useApi('/api/users?limit=100');
   const [pickedActor, setPickedActor] = useState('');
@@ -42,6 +53,7 @@ export default function IncidentDetail() {
     try {
       await api.post(`/api/incidents/${id}/${action}`, { actorId });
       incident.reload();
+      refreshSidebar();
     } catch (err) {
       setActionError(err.message);
     } finally {
@@ -51,12 +63,15 @@ export default function IncidentDetail() {
 
   if (incident.status === 404) {
     return (
-      <section>
-        <h1>Incident not found</h1>
-        <p className="state">
-          There is no incident with this id. <Link to="/">Back to incidents</Link>
-        </p>
-      </section>
+      <>
+        <BackLink />
+        <header className="page-header">
+          <div>
+            <h1>Incident not found</h1>
+            <p className="page-sub">There is no incident with this id.</p>
+          </div>
+        </header>
+      </>
     );
   }
 
@@ -64,10 +79,8 @@ export default function IncidentDetail() {
   const action = data && ACTION_FOR_STATUS[data.status];
 
   return (
-    <section>
-      <p>
-        <Link to="/">← Incidents</Link>
-      </p>
+    <>
+      <BackLink />
       <StateView
         loading={incident.loading && !data}
         error={incident.error}
@@ -75,29 +88,42 @@ export default function IncidentDetail() {
       >
         {data && (
           <>
-            <h1>{data.title}</h1>
-            <p className="meta">
-              <Badge value={data.severity} /> <Badge value={data.status} /> · {data.service} ·
-              Assignee: {data.assignee?.name ?? 'Unassigned'} · Alerts: {data.alertCount} ·
-              Escalation level: {data.escalationLevel}
-            </p>
+            <header className="page-header">
+              <div>
+                <div className="header-pills">
+                  <Pill kind="severity" value={data.severity} />
+                  <Pill kind="status" value={data.status} />
+                  <span className="subtle">{data.service}</span>
+                </div>
+                <h1>{data.title}</h1>
+              </div>
+              <div className="header-actions">
+                {actionError && <span className="inline-error">{actionError}</span>}
+                <ActingAs users={userList} value={actorId} onChange={setPickedActor} />
+                {action && (
+                  <button
+                    className={`btn ${action === 'resolve' ? 'btn-success' : 'btn-dark'}`}
+                    onClick={() => runAction(action)}
+                    disabled={busy || !actorId}
+                  >
+                    <Icon name="check" width={2.4} />
+                    {busy ? 'Working…' : action === 'acknowledge' ? 'Acknowledge' : 'Resolve'}
+                  </button>
+                )}
+              </div>
+            </header>
 
-            <div className="toolbar">
-              <ActingAs users={userList} value={actorId} onChange={setPickedActor} />
-              {action && (
-                <button onClick={() => runAction(action)} disabled={busy || !actorId}>
-                  {busy ? 'Working…' : action === 'acknowledge' ? 'Acknowledge' : 'Resolve'}
-                </button>
-              )}
-              {actionError && <span className="inline-error">{actionError}</span>}
+            <div className="detail-grid">
+              <section className="card detail-main" aria-label="Timeline">
+                <h2>Timeline</h2>
+                <Timeline entries={data.timeline} />
+                <NoteForm incidentId={id} actorId={actorId} onSaved={incident.reload} />
+              </section>
+              <DetailsCard incident={data} />
             </div>
-
-            <h2>Timeline</h2>
-            <Timeline entries={data.timeline} />
-            <NoteForm incidentId={id} actorId={actorId} onSaved={incident.reload} />
           </>
         )}
       </StateView>
-    </section>
+    </>
   );
 }
