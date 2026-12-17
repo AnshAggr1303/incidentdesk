@@ -64,3 +64,7 @@ sequenceDiagram
 ### Escalation design
 
 The worker is a plain `setInterval` in the server process (started in `server.js`, stopped on SIGTERM/SIGINT, never started in tests). Each tick calls `escalateOverdue(now)`, which is the unit under test. The next person comes from `getNextMember`, which wraps around. The update filters on `status: 'triggered'` and the old `assignedAt`, so an incident acknowledged a moment ago, or already escalated by another run, is skipped. The trade-off is that it is in-process: it pauses if the host sleeps, and a separate scheduler would be the production step.
+
+## Authentication
+
+`POST /api/auth/login` checks the password (`scrypt` hash with a random salt, compared with `timingSafeEqual`) and returns a JWT signed with `JWT_SECRET` (8 hours, `{ sub: userId }`). `requireAuth` verifies the Bearer token, loads the user onto `req.user` and is mounted on every `/api` route except `/health` and `/auth/login`. `POST /api/alerts` uses `requireAuthOrApiKey`, which also accepts a shared `X-API-Key` so monitoring tools can post without a login. Lifecycle actions take the actor from `req.user`, never from the request body.

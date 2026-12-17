@@ -45,7 +45,7 @@ npm run seed -w server                  # 4 demo users + a rotation
 npm run dev                             # server on :4000, client on :5173
 ```
 
-Open http://localhost:5173 and click "Simulate alert". Check the API with `curl localhost:4000/api/health`.
+Open http://localhost:5173 and sign in with a seeded user (see [Authentication](#authentication)), then click "Simulate alert". Check the API with `curl localhost:4000/api/health`.
 
 ### Environment variables
 
@@ -54,6 +54,8 @@ Open http://localhost:5173 and click "Simulate alert". Check the API with `curl 
 | `server/.env`        | `PORT`                     | API port (default 4000)                                     |
 | `server/.env`        | `MONGODB_URI`              | Mongo connection string (required; server exits without it) |
 | `server/.env`        | `CLIENT_ORIGIN`            | Allowed CORS origin                                         |
+| `server/.env`        | `JWT_SECRET`               | Signs login tokens; required, at least 32 characters        |
+| `server/.env`        | `ALERTS_API_KEY`           | Key monitoring tools send in `X-API-Key`; required          |
 | `server/.env`        | `ESCALATION_CHECK_SECONDS` | How often the escalation worker runs                        |
 | `client/.env` / host | `VITE_API_URL`             | API base URL; empty in dev (Vite proxies `/api`)            |
 
@@ -70,20 +72,39 @@ The first test run downloads a `mongod` binary, which can take a minute.
 
 ## API
 
-All routes are under `/api`. Errors look like `{ "error": { "code", "message", "details" } }`.
+All routes are under `/api`. Everything except `/health` and `/auth/login` needs `Authorization: Bearer <token>`; `POST /alerts` also accepts `X-API-Key`. Errors look like `{ "error": { "code", "message", "details" } }`.
 
-| Method | Path                         | Purpose                                                      |
-| ------ | ---------------------------- | ------------------------------------------------------------ |
-| GET    | `/health`                    | Liveness check                                               |
-| POST   | `/alerts`                    | Ingest an alert: 201 new incident, 200 grouped into existing |
-| GET    | `/incidents`                 | List with `status`, `severity`, `service`, `page`, `limit`   |
-| GET    | `/incidents/:id`             | Detail with timeline and populated users                     |
-| POST   | `/incidents/:id/acknowledge` | `{ actorId }`; 409 unless `triggered`                        |
-| POST   | `/incidents/:id/resolve`     | `{ actorId }`; 409 unless `acknowledged`                     |
-| POST   | `/incidents/:id/notes`       | `{ actorId, text }`; allowed in any status                   |
-| GET    | `/users`, POST `/users`      | List (paginated) and create users                            |
-| GET    | `/rotation`, PUT `/rotation` | Read (with `onCallNow`) and upsert the single rotation       |
-| GET    | `/dashboard?days=7`          | Severity counts, MTTA, MTTR, noisiest services (1–90 days)   |
+| Method | Path                         | Purpose                                                          |
+| ------ | ---------------------------- | ---------------------------------------------------------------- |
+| GET    | `/health`                    | Liveness check (public)                                          |
+| POST   | `/auth/login`                | `{ email, password }` → `{ token, user }` (public); 401 if wrong |
+| GET    | `/auth/me`                   | The signed-in user                                               |
+| POST   | `/alerts`                    | Ingest an alert: 201 new incident, 200 grouped into existing     |
+| GET    | `/incidents`                 | List with `status`, `severity`, `service`, `page`, `limit`       |
+| GET    | `/incidents/:id`             | Detail with timeline and populated users                         |
+| POST   | `/incidents/:id/acknowledge` | 409 unless `triggered`; actor is the signed-in user              |
+| POST   | `/incidents/:id/resolve`     | 409 unless `acknowledged`; actor is the signed-in user           |
+| POST   | `/incidents/:id/notes`       | `{ text }`; allowed in any status                                |
+| GET    | `/users`, POST `/users`      | List (paginated) and create users (`{ name, email, password }`)  |
+| GET    | `/rotation`, PUT `/rotation` | Read (with `onCallNow`) and upsert the single rotation           |
+| GET    | `/dashboard?days=7`          | Severity counts, MTTA, MTTR, noisiest services (1–90 days)       |
+
+## Authentication
+
+People sign in with email and password and get a JWT (8 hours, payload `{ sub: userId }`); the client sends it as `Authorization: Bearer <token>`. After `npm run seed -w server`, every demo user (`asha@example.com`, `ben@example.com`, `chen@example.com`, `dana@example.com`) has the password `incidentdesk-demo`. Passwords are hashed with Node's built-in `crypto.scrypt` and a random salt, and the hash is never returned by the API. Wrong email and wrong password return the same 401 `INVALID_CREDENTIALS`.
+
+Monitoring tools can't log in, so `POST /api/alerts` also accepts the shared key from `ALERTS_API_KEY` in an `X-API-Key` header:
+
+```bash
+curl -X POST http://localhost:4000/api/alerts \
+  -H "Content-Type: application/json" \
+  -H "X-API-Key: $ALERTS_API_KEY" \
+  -d '{"service":"payments","title":"High latency","severity":"high"}'
+```
+
+Acknowledge, resolve and notes record the signed-in user as the actor; there is no `actorId` in request bodies.
+
+**Why `localStorage` and a Bearer header instead of an httpOnly cookie?** It is simpler: no CSRF protection, cookie settings or same-site rules to get right, and it works the same when the API and the client are on different domains. The trade-off is that any cross-site scripting (XSS) bug could read the token, whereas an httpOnly cookie is invisible to scripts. For a small internal tool with no user-generated HTML this is acceptable; for something more exposed, prefer the cookie.
 
 ## Screenshots
 
@@ -106,7 +127,8 @@ Dashboard:
 ## Known limitations
 
 - The escalation worker runs inside the server process. It pauses if the host sleeps, stops when the server stops, and catches up one step per tick. Conditional updates keep it safe if two instances run.
-- No authentication. The "Acting as" picker chooses `actorId`, and it is not remembered between page loads. JWT auth is a stretch issue, not built.
+- There is no rate limiting on login, so passwords could be guessed by repeated attempts.
+- The token is stored in `localStorage` (readable by scripts if an XSS bug existed) and cannot be revoked before its 8 hours are up; there are no roles, password reset or refresh tokens.
 - The incident `service` filter is an exact match, and the list UI only exposes status and severity filters.
 - Pagination uses skip/limit, which is fine at this size but slows down on very deep pages. The users dropdowns load at most 100 users.
 - Open-by-severity on the dashboard is the live count, not limited to the chosen window; MTTA/MTTR and noisiest services only cover incidents created in the window.
@@ -119,15 +141,17 @@ Dashboard:
 Nothing is deployed from this repo; this is the plan.
 
 1. **Database:** create a free MongoDB Atlas cluster, a database user, and allow the API host's IP. Copy the connection string.
-2. **API (Render or similar):** create a Web Service from this repo. Build command `npm ci`, start command `npm start -w server`. Set `MONGODB_URI` (Atlas string), `CLIENT_ORIGIN` (your frontend URL, no trailing slash) and optionally `ESCALATION_CHECK_SECONDS`. `PORT` is provided by the host. Use a single instance so only one escalation worker runs. The optional Docker issue (#14) adds Dockerfiles for hosts that build from one.
+2. **API (Render or similar):** create a Web Service from this repo. Build command `npm ci`, start command `npm start -w server`. Set `MONGODB_URI` (Atlas string), `CLIENT_ORIGIN` (your frontend URL, no trailing slash), `JWT_SECRET` (a long random string, for example `openssl rand -hex 32`), `ALERTS_API_KEY` and optionally `ESCALATION_CHECK_SECONDS`. `PORT` is provided by the host. Use a single instance so only one escalation worker runs. The optional Docker issue (#14) adds Dockerfiles for hosts that build from one.
 3. **Client (Vercel or Netlify):** root directory `client`, build command `npm run build`, output directory `dist`. Set `VITE_API_URL` to the API's public URL (for example `https://incidentdesk-api.onrender.com`) before building, because Vite bakes it in at build time. Add an SPA rewrite of all paths to `/index.html` so deep links such as `/incidents/:id` work.
 
-| Variable        | Where it goes                      |
-| --------------- | ---------------------------------- |
-| `MONGODB_URI`   | API host                           |
-| `CLIENT_ORIGIN` | API host                           |
-| `PORT`          | API host (usually set by the host) |
-| `VITE_API_URL`  | Client host, at build time         |
+| Variable         | Where it goes                      |
+| ---------------- | ---------------------------------- |
+| `MONGODB_URI`    | API host                           |
+| `CLIENT_ORIGIN`  | API host                           |
+| `JWT_SECRET`     | API host                           |
+| `ALERTS_API_KEY` | API host                           |
+| `PORT`           | API host (usually set by the host) |
+| `VITE_API_URL`   | Client host, at build time         |
 
 ## AI-assisted development
 
