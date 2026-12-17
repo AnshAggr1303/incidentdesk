@@ -22,6 +22,7 @@ BLOCKED items and deferred ideas go at the bottom.
 - 2026-12-17: Smoke test of the real app (Mongo via Docker, real server, Vite): see `docs/SMOKE_TEST.md`. All checks passed.
 - 2026-12-17: Chore: root `dev` script now uses `concurrently` (a bare `&` could leave the server running after Ctrl+C); removed the unused `ESCALATION_MINUTES` from config, `.env.example` and README (the rotation's `escalationMinutes` is the setting). This supersedes the #1 and #8 notes about them.
 - 2026-12-17: README screenshots (`docs/screenshots/01–04`) captured with headless Chrome from the running app (demo data made via curl; no new dependencies). This was also the first time the pages were rendered in a browser; all four loaded real data.
+- 2026-12-17: Client restyle to `docs/design/` (dark sidebar layout, pills, avatars, timeline icons, summary cards, dashboard bars). Data flow, hooks, routes, API calls and loading/error/empty states unchanged; no server or dependency changes (Inter and JetBrains Mono load from Google Fonts). The four incident-list cards use existing endpoints: Open and Critical from `/api/dashboard`, Unacknowledged from the `status=triggered` list total, and Resolved (7 days) counted client-side from the 100 newest resolved incidents. README screenshots retaken; README AI sections now link to `docs/AI_DEVELOPMENT.md`.
 
 ## Bugs found and fixed
 
