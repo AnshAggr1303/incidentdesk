@@ -17,6 +17,7 @@ BLOCKED items and deferred ideas go at the bottom.
 - 2026-12-17: #9 Dashboard: `GET /api/dashboard?days=7` (1–90) via one `Incident.aggregate` with `$facet`. Decisions: open-by-severity counts everything open right now (ignores the window); MTTA/MTTR and noisiest services use incidents created in the window; averages are rounded to 2 decimals; ties in noisiest services break by service name.
 - 2026-12-17: #10 Client shell + incident list: router, nav, `api/client.js` (`api.get/post/put`, throws the server's error message), `useApi`, `StateView`, `Badge`, incident list with status/severity filters, pagination and a "Simulate alert" button. On-call and Dashboard are placeholders; the detail route arrives in #11 (row links 404 until then).
 - 2026-12-17: #11 Incident detail: header, `Timeline`, Acknowledge/Resolve button (only the valid one is shown), "Acting as" picker (component state, defaults to the first user), `NoteForm`. After any action the page re-fetches the incident. `api/client.js` errors now carry `status`, so a 404 shows a not-found page.
+- 2026-12-17: #12 On-call and Dashboard pages: on-call-now, ordered members, shift/escalation info, add-user form, rotation editor (reorder, add, remove, shift hours, start time, escalation minutes); dashboard with severity tiles, MTTA/MTTR ("—" when null), noisiest services table and a 1/7/30 day window. A 404 from `GET /api/rotation` is shown as the empty state. The "Placeholder" page is removed.
 
 ## Blocked
 

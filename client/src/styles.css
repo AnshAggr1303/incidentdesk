@@ -116,3 +116,27 @@ button:disabled {
 .note-form textarea {
   flex: 1;
 }
+.tiles {
+  display: flex;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+.tile {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  min-width: 120px;
+  padding: 0.75rem 1rem;
+  background: #fff;
+  border: 1px solid #e5e7eb;
+  border-radius: 6px;
+}
+.tile strong {
+  font-size: 1.5rem;
+}
+.rotation-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  align-items: flex-start;
+}
