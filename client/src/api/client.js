@@ -9,7 +9,9 @@ async function request(method, path, body) {
   });
   const payload = await response.json().catch(() => null);
   if (!response.ok) {
-    throw new Error(payload?.error?.message ?? `Request failed (${response.status})`);
+    const error = new Error(payload?.error?.message ?? `Request failed (${response.status})`);
+    error.status = response.status; // pages use this to tell "not found" from other failures
+    throw error;
   }
   return payload;
 }

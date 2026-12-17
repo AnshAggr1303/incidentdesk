@@ -93,3 +93,26 @@ td {
 button:disabled {
   cursor: not-allowed;
 }
+.meta {
+  color: #4b5563;
+}
+.timeline {
+  padding-left: 1.25rem;
+}
+.timeline li {
+  margin-bottom: 0.4rem;
+}
+.timeline time {
+  color: #6b7280;
+  font-size: 0.85rem;
+  margin-right: 0.5rem;
+}
+.note-form {
+  display: flex;
+  gap: 0.5rem;
+  align-items: flex-start;
+  margin-top: 1rem;
+}
+.note-form textarea {
+  flex: 1;
+}
