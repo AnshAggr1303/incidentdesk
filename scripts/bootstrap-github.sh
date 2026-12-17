@@ -35,7 +35,7 @@ gh repo edit "$OWNER/$REPO_NAME" --enable-squash-merge --enable-merge-commit=fal
 
 # --- issues, in order, so issue N matches docs/issues/NN-*.md ----------------
 gh label create optional --repo "$OWNER/$REPO_NAME" --color cccccc \
-  --description "Only if time allows; /ship skips it" --force
+  --description "Only if time allows; /ship-issue skips it" --force
 for f in docs/issues/*.md; do
   title="$(head -n1 "$f" | sed 's/^# //')"
   body="$(tail -n +2 "$f")"
@@ -60,4 +60,4 @@ JSON
 
 echo
 echo "Done: https://github.com/$OWNER/$REPO_NAME"
-echo "Next: claude --remote-control \"IncidentDesk\"   then type: /ship"
+echo "Next: claude --remote-control \"IncidentDesk\"   then type: /ship-issue"

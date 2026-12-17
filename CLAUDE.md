@@ -127,7 +127,7 @@ Layer rules: routes → controllers → services → models. Controllers never t
 
 ## 10. Git and GitHub workflow (follow it exactly)
 
-The user drives this with the `/ship` command (`.claude/commands/ship.md`). GitHub issues are the source of truth for scope; `docs/issues/` holds the original specs. Work through the GitHub issues **in number order, one at a time**:
+The user drives this with the `/ship-issue` command (`.claude/commands/ship-issue.md`). GitHub issues are the source of truth for scope; `docs/issues/` holds the original specs. Work through the GitHub issues **in number order, one at a time**:
 
 1. `git checkout main && git pull`
 2. `git checkout -b <type>/<issue#>-<slug>`, e.g. `feat/4-alert-grouping`. Types: `feat`, `fix`, `test`, `chore`, `docs`.
