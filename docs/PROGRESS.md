@@ -10,6 +10,7 @@ BLOCKED items and deferred ideas go at the bottom.
 - 2026-12-17: #2 Errors and validation: `AppError`, `validate` middleware (parsed values on `req.validated` because Express 5 `req.query` is read-only), `notFound`, `errorHandler` (AppError, malformed JSON → 400, E11000 → 409, else generic 500 logged to stderr), shared `objectId` schema.
 - 2026-12-17: #3 Users, rotation, on-call: `User`/`Rotation` models, `POST/GET /api/users` (paginated), `GET/PUT /api/rotation` (404 until one exists; PUT upserts the single document and 400s on unknown members), pure `getOnCallMember`/`getNextMember`, `npm run seed -w server`. `routes/index.js` now mounts `/api` and owns `/health`.
 - 2026-12-17: #4 Alert ingestion: `Incident` model (embedded timeline, partial unique `dedupKey` index and the two query indexes), `POST /api/alerts` → 201 `{ incident, created: true }`, auto-assign to on-call (unassigned if no rotation). Repeat alerts for an open incident currently hit the unique index (409); grouping comes in #5.
+- 2026-12-17: #5 Alert grouping: `ingestAlert` first does an atomic conditional `findOneAndUpdate` on `{ dedupKey, isOpen: true }` (200, `created: false`, no timeline entry); otherwise creates (201). On E11000 from a race it retries the update once. Race test uses 5 parallel alerts.
 
 ## Blocked
 
