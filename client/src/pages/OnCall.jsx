@@ -1,9 +1,12 @@
+import { useOutletContext } from 'react-router-dom';
 import { useApi } from '../hooks/useApi.js';
 import StateView from '../components/StateView.jsx';
 import AddUserForm from '../components/AddUserForm.jsx';
 import RotationForm from '../components/RotationForm.jsx';
+import OnCallHero from '../components/OnCallHero.jsx';
 
 export default function OnCall() {
+  const { refreshSidebar } = useOutletContext();
   const rotation = useApi('/api/rotation');
   const users = useApi('/api/users?limit=100');
 
@@ -12,9 +15,22 @@ export default function OnCall() {
   const rotationError = noRotation ? null : rotation.error;
   const data = rotation.data;
 
+  function afterSave() {
+    rotation.reload();
+    refreshSidebar();
+  }
+
   return (
-    <section>
-      <h1>On-call</h1>
+    <>
+      <header className="page-header">
+        <div>
+          <h1>On-call</h1>
+          <p className="page-sub">
+            New incidents go to whoever is on call now. Unacknowledged ones move to the next person.
+          </p>
+        </div>
+      </header>
+
       <StateView
         loading={rotation.loading && !data}
         error={rotationError}
@@ -22,47 +38,31 @@ export default function OnCall() {
         emptyText="No rotation yet. Add users, then create one below."
         onRetry={rotation.reload}
       >
-        {data && (
-          <>
-            <p>
-              On call now:{' '}
-              <strong>{data.onCallNow?.name ?? 'nobody (rotation not started)'}</strong>
-            </p>
-            <p className="meta">
-              Shift: {data.shiftHours}h · Escalates after {data.escalationMinutes} min · Starts{' '}
-              {new Date(data.startsAt).toLocaleString()}
-            </p>
-            <ol>
-              {data.members.map((m) => (
-                <li key={m._id}>
-                  {m.name} ({m.email})
-                </li>
-              ))}
-            </ol>
-          </>
-        )}
+        {data && <OnCallHero rotation={data} />}
       </StateView>
 
-      <h2>Add user</h2>
-      <AddUserForm onAdded={users.reload} />
-
-      <h2>Edit rotation</h2>
-      <StateView
-        loading={users.loading && !users.data}
-        error={users.error}
-        isEmpty={users.data?.data.length === 0}
-        emptyText="Add a user first."
-        onRetry={users.reload}
-      >
-        {users.data && !rotation.loading && (
-          <RotationForm
-            key={data?.updatedAt ?? 'new'}
-            rotation={data}
-            users={users.data.data}
-            onSaved={rotation.reload}
-          />
-        )}
-      </StateView>
-    </section>
+      <div className="oncall-grid">
+        <StateView
+          loading={(users.loading && !users.data) || (rotation.loading && !data)}
+          error={users.error}
+          isEmpty={users.data?.data.length === 0}
+          emptyText="Add a user first."
+          onRetry={users.reload}
+        >
+          {users.data && (
+            <RotationForm
+              key={data?.updatedAt ?? 'new'}
+              rotation={data}
+              users={users.data.data}
+              onSaved={afterSave}
+            />
+          )}
+        </StateView>
+        <section className="card area-add" aria-label="Add person">
+          <h2>Add a person</h2>
+          <AddUserForm onAdded={users.reload} />
+        </section>
+      </div>
+    </>
   );
 }
