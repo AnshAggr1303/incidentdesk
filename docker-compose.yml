@@ -1,0 +1,11 @@
+# Local MongoDB for development. The app itself runs with `npm run dev`.
+services:
+  mongo:
+    image: mongo:7
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongo-data:/data/db # data survives container restarts
+
+volumes:
+  mongo-data:
