@@ -4,6 +4,7 @@
   "type": "module",
   "scripts": {
     "dev": "node --watch src/server.js",
+    "seed": "node scripts/seed.js",
     "start": "node src/server.js",
     "test": "node --experimental-vm-modules ../node_modules/jest/bin/jest.js"
   },
