@@ -27,3 +27,7 @@ More detail (services, escalation worker, data model) is added as those pieces l
 ## Escalation
 
 `escalationWorker` runs `escalateOverdue(now)` every `ESCALATION_CHECK_SECONDS`. It finds `triggered` incidents whose `assignedAt` is older than the rotation's `escalationMinutes` and moves each to the next member with a conditional update (matching the old `assignedAt`), logging an `escalated` timeline entry.
+
+## Dashboard
+
+`GET /api/dashboard` runs one aggregation with `$facet`, so four sub-pipelines (open by severity, MTTA, MTTR, noisiest services) share one round trip to Mongo.
