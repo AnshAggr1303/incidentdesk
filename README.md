@@ -1,3 +1,126 @@
 # IncidentDesk
 
-A lightweight incident and on-call manager (MERN). Work in progress: see `docs/PROGRESS.md`.
+A small incident and on-call manager built with MongoDB, Express, React and Node.
+
+## Problem
+
+When a monitoring tool fires the same alert fifty times, nobody wants fifty tickets. IncidentDesk takes alerts through an API, groups repeats into one open incident, hands it to whoever is on call, escalates it if nobody acknowledges it, and keeps a timeline of everything that happened.
+
+## Features
+
+- `POST /api/alerts` ingestion with validation
+- Grouping: same service + title while an incident is open bumps `alertCount` instead of creating a new incident
+- Strict lifecycle `triggered → acknowledged → resolved` (anything else is a 409)
+- On-call rotation; new incidents are assigned to whoever is on call now
+- Escalation to the next person if an incident is still `triggered` after N minutes
+- Timeline of every event, and notes on incidents
+- Dashboard: open incidents by severity, MTTA, MTTR, noisiest services
+- React UI: incident list with filters, incident detail, on-call page, dashboard, "Simulate alert" button
+
+## Tech stack
+
+Node 22 (ESM), Express 5, Mongoose 8, zod, React 18, Vite, react-router-dom. Jest, Supertest and mongodb-memory-server for tests. ESLint and Prettier. npm workspaces (`server/`, `client/`).
+
+## Architecture
+
+See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the data model and request flows.
+
+```mermaid
+flowchart LR
+  Client[React client] -->|/api| API[Express API]
+  API --> Services[Services]
+  Services --> DB[(MongoDB)]
+  Worker[Escalation worker] --> Services
+```
+
+## Setup and run
+
+You need Node 22 (`.nvmrc`) and Docker (for a local MongoDB).
+
+```bash
+docker compose up -d                    # MongoDB on :27017
+npm install                             # installs both workspaces
+cp server/.env.example server/.env      # then edit if needed
+npm run seed -w server                  # 4 demo users + a rotation
+npm run dev                             # server on :4000, client on :5173
+```
+
+Open http://localhost:5173 and click "Simulate alert". Check the API with `curl localhost:4000/api/health`.
+
+### Environment variables
+
+| File                 | Variable                   | Meaning                                                        |
+| -------------------- | -------------------------- | -------------------------------------------------------------- |
+| `server/.env`        | `PORT`                     | API port (default 4000)                                        |
+| `server/.env`        | `MONGODB_URI`              | Mongo connection string (required; server exits without it)    |
+| `server/.env`        | `CLIENT_ORIGIN`            | Allowed CORS origin                                            |
+| `server/.env`        | `ESCALATION_MINUTES`       | Listed in the config; the rotation's own value is what is used |
+| `server/.env`        | `ESCALATION_CHECK_SECONDS` | How often the escalation worker runs                           |
+| `client/.env` / host | `VITE_API_URL`             | API base URL; empty in dev (Vite proxies `/api`)               |
+
+## Tests and checks
+
+```bash
+npm test -w server          # Jest + in-memory MongoDB, no real database needed
+npm run lint
+npm run format:check
+npm run build -w client
+```
+
+The first test run downloads a `mongod` binary, which can take a minute.
+
+## API
+
+All routes are under `/api`. Errors look like `{ "error": { "code", "message", "details" } }`.
+
+| Method | Path                         | Purpose                                                      |
+| ------ | ---------------------------- | ------------------------------------------------------------ |
+| GET    | `/health`                    | Liveness check                                               |
+| POST   | `/alerts`                    | Ingest an alert: 201 new incident, 200 grouped into existing |
+| GET    | `/incidents`                 | List with `status`, `severity`, `service`, `page`, `limit`   |
+| GET    | `/incidents/:id`             | Detail with timeline and populated users                     |
+| POST   | `/incidents/:id/acknowledge` | `{ actorId }`; 409 unless `triggered`                        |
+| POST   | `/incidents/:id/resolve`     | `{ actorId }`; 409 unless `acknowledged`                     |
+| POST   | `/incidents/:id/notes`       | `{ actorId, text }`; allowed in any status                   |
+| GET    | `/users`, POST `/users`      | List (paginated) and create users                            |
+| GET    | `/rotation`, PUT `/rotation` | Read (with `onCallNow`) and upsert the single rotation       |
+| GET    | `/dashboard?days=7`          | Severity counts, MTTA, MTTR, noisiest services (1–90 days)   |
+
+## Screenshots
+
+_Placeholders: incident list, incident detail, on-call, dashboard._
+
+## Known limitations
+
+- The escalation worker runs inside the server process. It pauses if the host sleeps, stops when the server stops, and catches up one step per tick. Conditional updates keep it safe if two instances run.
+- No authentication. The "Acting as" picker chooses `actorId`, and it is not remembered between page loads. JWT auth is a stretch issue, not built.
+- `ESCALATION_MINUTES` is accepted by the config but not used; the rotation's `escalationMinutes` decides.
+- The incident `service` filter is an exact match, and the list UI only exposes status and severity filters.
+- Pagination uses skip/limit, which is fine at this size but slows down on very deep pages. The users dropdowns load at most 100 users.
+- Open-by-severity on the dashboard is the live count, not limited to the chosen window; MTTA/MTTR and noisiest services only cover incidents created in the window.
+- The dashboard aggregation scans the collection; add an index on `createdAt` if data grows large.
+- Repeat alerts only update `alertCount` and `lastSeenAt`; they are deliberately not in the timeline.
+- The UI has no automated tests; server behaviour is covered by Jest.
+
+## Deployment
+
+Nothing is deployed from this repo; this is the plan.
+
+1. **Database:** create a free MongoDB Atlas cluster, a database user, and allow the API host's IP. Copy the connection string.
+2. **API (Render or similar):** create a Web Service from this repo. Build command `npm ci`, start command `npm start -w server`. Set `MONGODB_URI` (Atlas string), `CLIENT_ORIGIN` (your frontend URL, no trailing slash) and optionally `ESCALATION_CHECK_SECONDS`. `PORT` is provided by the host. Use a single instance so only one escalation worker runs. The optional Docker issue (#14) adds Dockerfiles for hosts that build from one.
+3. **Client (Vercel or Netlify):** root directory `client`, build command `npm run build`, output directory `dist`. Set `VITE_API_URL` to the API's public URL (for example `https://incidentdesk-api.onrender.com`) before building, because Vite bakes it in at build time. Add an SPA rewrite of all paths to `/index.html` so deep links such as `/incidents/:id` work.
+
+| Variable        | Where it goes                      |
+| --------------- | ---------------------------------- |
+| `MONGODB_URI`   | API host                           |
+| `CLIENT_ORIGIN` | API host                           |
+| `PORT`          | API host (usually set by the host) |
+| `VITE_API_URL`  | Client host, at build time         |
+
+## AI-assisted development
+
+_To be written by the author._
+
+## Code0 activity log
+
+_To be written by the author._
