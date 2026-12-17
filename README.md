@@ -49,14 +49,13 @@ Open http://localhost:5173 and click "Simulate alert". Check the API with `curl 
 
 ### Environment variables
 
-| File                 | Variable                   | Meaning                                                        |
-| -------------------- | -------------------------- | -------------------------------------------------------------- |
-| `server/.env`        | `PORT`                     | API port (default 4000)                                        |
-| `server/.env`        | `MONGODB_URI`              | Mongo connection string (required; server exits without it)    |
-| `server/.env`        | `CLIENT_ORIGIN`            | Allowed CORS origin                                            |
-| `server/.env`        | `ESCALATION_MINUTES`       | Listed in the config; the rotation's own value is what is used |
-| `server/.env`        | `ESCALATION_CHECK_SECONDS` | How often the escalation worker runs                           |
-| `client/.env` / host | `VITE_API_URL`             | API base URL; empty in dev (Vite proxies `/api`)               |
+| File                 | Variable                   | Meaning                                                     |
+| -------------------- | -------------------------- | ----------------------------------------------------------- |
+| `server/.env`        | `PORT`                     | API port (default 4000)                                     |
+| `server/.env`        | `MONGODB_URI`              | Mongo connection string (required; server exits without it) |
+| `server/.env`        | `CLIENT_ORIGIN`            | Allowed CORS origin                                         |
+| `server/.env`        | `ESCALATION_CHECK_SECONDS` | How often the escalation worker runs                        |
+| `client/.env` / host | `VITE_API_URL`             | API base URL; empty in dev (Vite proxies `/api`)            |
 
 ## Tests and checks
 
@@ -94,7 +93,6 @@ _Placeholders: incident list, incident detail, on-call, dashboard._
 
 - The escalation worker runs inside the server process. It pauses if the host sleeps, stops when the server stops, and catches up one step per tick. Conditional updates keep it safe if two instances run.
 - No authentication. The "Acting as" picker chooses `actorId`, and it is not remembered between page loads. JWT auth is a stretch issue, not built.
-- `ESCALATION_MINUTES` is accepted by the config but not used; the rotation's `escalationMinutes` decides.
 - The incident `service` filter is an exact match, and the list UI only exposes status and severity filters.
 - Pagination uses skip/limit, which is fine at this size but slows down on very deep pages. The users dropdowns load at most 100 users.
 - Open-by-severity on the dashboard is the live count, not limited to the chosen window; MTTA/MTTR and noisiest services only cover incidents created in the window.

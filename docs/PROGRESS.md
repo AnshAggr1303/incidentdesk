@@ -20,6 +20,7 @@ BLOCKED items and deferred ideas go at the bottom.
 - 2026-12-17: #12 On-call and Dashboard pages: on-call-now, ordered members, shift/escalation info, add-user form, rotation editor (reorder, add, remove, shift hours, start time, escalation minutes); dashboard with severity tiles, MTTA/MTTR ("—" when null), noisiest services table and a 1/7/30 day window. A 404 from `GET /api/rotation` is shown as the empty state. The "Placeholder" page is removed.
 - 2026-12-17: #13 Docs: README (setup, API table, known limitations, deployment plan, empty sections left for the author), final ARCHITECTURE (data model, ingestion sequence, escalation design), STUDY_GUIDE. Optional #14 (Docker) is not shipped by `all`; the README deployment section says so.
 - 2026-12-17: Smoke test of the real app (Mongo via Docker, real server, Vite): see `docs/SMOKE_TEST.md`. All checks passed.
+- 2026-12-17: Chore: root `dev` script now uses `concurrently` (a bare `&` could leave the server running after Ctrl+C); removed the unused `ESCALATION_MINUTES` from config, `.env.example` and README (the rotation's `escalationMinutes` is the setting). This supersedes the #1 and #8 notes about them.
 
 ## Bugs found and fixed
 
